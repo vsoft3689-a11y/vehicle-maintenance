@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin - Vehicles | VMMS</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+</head>
+<body class="bg-light">
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold" href="#">VMMS - Admin Panel</a>
+      <div>
+        <a href="admin-dashboard.html" class="btn btn-outline-light me-2">Dashboard</a>
+        <a href="admin-users.html" class="btn btn-outline-light me-2">Users</a>
+        <a href="admin-vehicles.html" class="btn btn-light me-2">Vehicles</a>
+        <a href="admin-bookings.html" class="btn btn-outline-light me-2">Bookings</a>
+        <button class="btn btn-outline-light" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mt-4">
+    <h3 class="text-center text-primary mb-4">All Vehicles</h3>
+    <table class="table table-bordered table-hover" id="vehiclesTable">
+      <thead class="table-secondary">
+        <tr><th>ID</th><th>Vehicle No</th><th>Brand</th><th>Model</th><th>Type</th><th>User</th><th>Action</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    const BASE_URL = "http://localhost:2525/api";
+
+    document.addEventListener("DOMContentLoaded", loadVehicles);
+
+    async function loadVehicles() {
+      try {
+        const res = await fetch(`${BASE_URL}/vehicles`);
+        const data = await res.json();
+        document.querySelector("#vehiclesTable tbody").innerHTML = data.map(v => `
+          <tr>
+            <td>${v.id}</td><td>${v.vehicleNumber}</td><td>${v.brand}</td>
+            <td>${v.model}</td><td>${v.type}</td><td>${v.user?.name || "-"}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteVehicle(${v.id})">Delete</button></td>
+          </tr>`).join("");
+      } catch {
+        alert("Error loading vehicles!");
+      }
+    }
+
+    async function deleteVehicle(id) {
+      if (!confirm("Are you sure?")) return;
+      try {
+        const res = await fetch(`${BASE_URL}/vehicles/${id}`, { method: "DELETE" });
+        if (res.ok) loadVehicles();
+      } catch {
+        alert("Failed to delete vehicle.");
+      }
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    });
+  </script>
+</body>
+</html>

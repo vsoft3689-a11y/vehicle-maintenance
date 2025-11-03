@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service History | VMMS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="user-style.css">
+</head>
+<body>
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">VMMS - User</a>
+      <div>
+        <a href="user-dashboard.html" class="btn btn-outline-light me-2">Dashboard</a>
+        <a href="user-vehicles.html" class="btn btn-outline-light me-2">Vehicles</a>
+        <a href="user-book-service.html" class="btn btn-outline-light me-2">Book Service</a>
+        <a href="user-service-history.html" class="btn btn-outline-light me-2">Service History</a>
+        <button class="btn btn-light" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mt-5">
+    <h4 class="text-danger mb-4">📋 My Service History</h4>
+
+    <table class="table table-bordered">
+      <thead class="table-secondary">
+        <tr>
+          <th>ID</th><th>Vehicle</th><th>Service Type</th><th>Date</th><th>Status</th><th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody id="historyTable"></tbody>
+    </table>
+  </div>
+
+  <script src="user-script.js"></script>
+  <script>
+    const BASE_URL = "http://localhost:2525/api";
+    const user = JSON.parse(localStorage.getItem("user"));
+    if (user) loadHistory();
+
+    function loadHistory() {
+      fetch(`${BASE_URL}/bookings/user/${user.id}`)
+        .then(res => res.json())
+        .then(data => {
+          const tbody = document.getElementById("historyTable");
+          tbody.innerHTML = "";
+          data.filter(b => b.status === "Completed" || b.status === "Cancelled")
+              .forEach(b => {
+                tbody.innerHTML += `
+                  <tr>
+                    <td>${b.id}</td>
+                    <td>${b.vehicle?.vehicleNumber || '-'}</td>
+                    <td>${b.serviceType}</td>
+                    <td>${b.serviceDate}</td>
+                    <td><span class="badge bg-${b.status === 'Completed' ? 'success' : 'secondary'}">${b.status}</span></td>
+                    <td>${b.remarks || '-'}</td>
+                  </tr>`;
+              });
+        });
+    }
+  </script>
+</body>
+</html>

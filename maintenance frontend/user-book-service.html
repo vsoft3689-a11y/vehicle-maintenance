@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Service | VMMS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="user-style.css">
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">VMMS - User</a>
+      <div>
+        <a href="user-dashboard.html" class="btn btn-outline-light me-2">Dashboard</a>
+        <a href="user-vehicles.html" class="btn btn-outline-light me-2">Vehicles</a>
+        <a href="user-book-service.html" class="btn btn-outline-light me-2">Book Service</a>
+        <a href="user-service-history.html" class="btn btn-outline-light me-2">Service History</a>
+        <button class="btn btn-light" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mt-5">
+    <h4 class="text-danger mb-4">🧾 Book a Service</h4>
+
+    <div class="card">
+      <div class="card-body">
+        <form id="bookServiceForm">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label">Select Vehicle</label>
+              <select id="vehicleId" class="form-select" required></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Service Type</label>
+              <select id="serviceType" class="form-select" required>
+                <option value="">Select</option>
+                <option>Oil Change</option>
+                <option>Full Service</option>
+                <option>Brake Check</option>
+                <option>Engine Repair</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Preferred Date</label>
+              <input type="date" id="preferredDate" class="form-control" required>
+            </div>
+          </div>
+
+          <div class="mt-3 text-center">
+            <button type="submit" class="btn btn-danger px-4">Book Service</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="mt-5">
+      <h5 class="text-secondary">📅 Upcoming Bookings</h5>
+      <table class="table table-bordered mt-2">
+        <thead class="table-secondary">
+          <tr>
+            <th>ID</th><th>Vehicle</th><th>Service Type</th><th>Date</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="bookingsTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="user-script.js"></script>
+  <script>
+    const BASE_URL = "http://localhost:2525/api";
+    const user = JSON.parse(localStorage.getItem("user"));
+    if (user) {
+      loadVehicles();
+      loadBookings();
+    }
+
+    function loadVehicles() {
+      fetch(`${BASE_URL}/vehicles/user/${user.id}`)
+        .then(res => res.json())
+        .then(data => {
+          const select = document.getElementById("vehicleId");
+          select.innerHTML = "<option value=''>Select Vehicle</option>";
+          data.forEach(v => {
+            select.innerHTML += `<option value='${v.id}'>${v.vehicleNumber} - ${v.model}</option>`;
+          });
+        });
+    }
+
+    function loadBookings() {
+      fetch(`${BASE_URL}/bookings/user/${user.id}`)
+        .then(res => res.json())
+        .then(data => {
+          const tbody = document.getElementById("bookingsTable");
+          tbody.innerHTML = "";
+          data.forEach(b => {
+            tbody.innerHTML += `
+              <tr>
+                <td>${b.id}</td><td>${b.vehicle?.vehicleNumber || '-'}</td>
+                <td>${b.serviceType}</td><td>${b.serviceDate}</td>
+                <td><span class="badge bg-${b.status === 'Completed' ? 'success' : 'warning'}">${b.status}</span></td>
+              </tr>`;
+          });
+        });
+    }
+
+    document.getElementById("bookServiceForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const booking = {
+        user: { id: user.id },
+        vehicle: { id: vehicleId.value },
+        serviceType: serviceType.value,
+        serviceDate: preferredDate.value,
+        status: "Pending"
+      };
+      fetch(`${BASE_URL}/bookings`, {
+        method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(booking)
+      }).then(res => {
+        if (!res.ok) throw new Error();
+        alert("✅ Service booked successfully!");
+        e.target.reset();
+        loadBookings();
+      }).catch(()=>alert("❌ Failed to book service."));
+    });
+  </script>
+</body>
+</html>

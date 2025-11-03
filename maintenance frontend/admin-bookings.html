@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin - Service Bookings | VMMS</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+
+<body class="bg-light">
+
+  <!-- 🔹 Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold" href="#">VMMS - Admin Panel</a>
+      <div>
+        <a href="admin-dashboard.html" class="btn btn-outline-light me-2">Dashboard</a>
+        <a href="admin-users.html" class="btn btn-outline-light me-2">Users</a>
+        <a href="admin-vehicles.html" class="btn btn-outline-light me-2">Vehicles</a>
+        <a href="admin-bookings.html" class="btn btn-light me-2">Bookings</a>
+        <button class="btn btn-outline-light" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 🧾 Service Bookings Table -->
+  <div class="container mt-4">
+    <h3 class="text-center text-warning mb-4">Service Bookings</h3>
+
+    <div id="messageBox" class="mb-3"></div>
+
+    <table class="table table-bordered table-hover" id="bookingsTable">
+      <thead class="table-secondary">
+        <tr>
+          <th>ID</th><th>User</th><th>Vehicle</th><th>Service Type</th>
+          <th>Date</th><th>Cost</th><th>Status</th>
+          <th>User Confirmed</th><th>Remarks</th><th>Repair Details</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- ===================== SCRIPT ===================== -->
+  <script>
+  const { jsPDF } = window.jspdf;
+  const BASE_URL = "http://localhost:2525/api";
+
+  document.addEventListener("DOMContentLoaded", () => {
+    loadBookings();
+  });
+
+  // ✅ Message Popup
+  function showMessage(type, text) {
+    const alertBox = document.createElement("div");
+    alertBox.className = `alert alert-${type} alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3 shadow`;
+    alertBox.style.zIndex = "1050";
+    alertBox.style.width = "400px";
+    alertBox.innerHTML = `${text}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+    document.body.appendChild(alertBox);
+    setTimeout(() => alertBox.remove(), 3000);
+  }
+
+  // 🧾 Load All Bookings
+  async function loadBookings() {
+    try {
+      const res = await fetch(`${BASE_URL}/maintenance/all`);
+      const data = await res.json();
+      const tbody = document.querySelector("#bookingsTable tbody");
+      tbody.innerHTML = data.map(b => `
+        <tr>
+          <td>${b.id}</td>
+          <td>${b.user?.name || "N/A"}</td>
+          <td>${b.vehicle?.vehicleNumber || "-"}</td>
+          <td>${b.serviceType}</td>
+          <td>${b.serviceDate}</td>
+          <td>${b.cost ? "Rs. " + b.cost : "-"}</td>
+          <td><span class="badge ${getStatusColor(b.status)}">${b.status}</span></td>
+          <td>${b.userConfirmed ? '<span class="text-success fw-bold">Yes</span>' : '<span class="text-danger fw-bold">No</span>'}</td>
+          <td>${b.remarks || "-"}</td>
+          <td>
+            <textarea class="form-control form-control-sm mb-2" id="repair-${b.id}" placeholder="Enter repair details...">${b.repairDetails || ""}</textarea>
+            <button class="btn btn-sm btn-secondary w-100" onclick="updateRepairDetails(${b.id})">Save Details</button>
+          </td>
+          <td>
+            <select class="form-select form-select-sm mb-2" onchange="updateStatus(${b.id}, this.value)">
+              <option value="">Change Status</option>
+              <option value="Approved">Approve</option>
+              <option value="Completed">Complete</option>
+              <option value="Rejected">Reject</option>
+            </select>
+            <input type="number" class="form-control form-control-sm mb-2" id="cost-${b.id}" placeholder="Enter Cost" />
+            <button class="btn btn-sm btn-primary w-100 mb-1" onclick="updateCost(${b.id})">Set Cost</button>
+            ${b.status === "Completed" ? `
+              <button class="btn btn-sm btn-success w-100 mb-1" onclick='generateReport(${JSON.stringify(b)})'>📄 Report</button>
+              <button class="btn btn-sm btn-warning w-100" onclick='sendReport(${b.id}, ${b.user?.id || null}, "${b.serviceType}")'>📤 Send</button>
+            ` : ""}
+          </td>
+        </tr>`).join("");
+    } catch {
+      showMessage("danger", "❌ Failed to load bookings!");
+    }
+  }
+
+  function getStatusColor(status) {
+    return {
+      "Pending": "bg-warning text-dark",
+      "Approved": "bg-primary",
+      "Completed": "bg-success",
+      "Rejected": "bg-danger"
+    }[status] || "bg-secondary";
+  }
+
+  // 🔄 Update Booking Status
+  async function updateStatus(id, newStatus) {
+    if (!newStatus) return;
+    try {
+      const res = await fetch(`${BASE_URL}/maintenance/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (res.ok) { showMessage("success", `✅ Status changed to ${newStatus}`); loadBookings(); }
+    } catch { showMessage("danger", "❌ Failed to update status."); }
+  }
+
+  // 💰 Update Cost
+  async function updateCost(id) {
+    const cost = document.getElementById(`cost-${id}`).value;
+    if (!cost) return showMessage("warning", "⚠️ Enter valid cost!");
+    try {
+      const res = await fetch(`${BASE_URL}/maintenance/${id}/cost`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cost: parseFloat(cost) })
+      });
+      if (res.ok) { showMessage("success", "💰 Cost updated!"); loadBookings(); }
+    } catch { showMessage("danger", "❌ Failed to update cost."); }
+  }
+
+  // 🛠 Update Repair Details
+  async function updateRepairDetails(id) {
+    const details = document.getElementById(`repair-${id}`).value.trim();
+    try {
+      const res = await fetch(`${BASE_URL}/maintenance/${id}/repair-details`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repairDetails: details })
+      });
+      if (res.ok) { showMessage("success", "🛠 Repair details updated!"); loadBookings(); }
+    } catch { showMessage("danger", "❌ Failed to save repair details."); }
+  }
+
+  // 📄 Generate PDF Report
+  function generateReport(booking) {
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text("Vehicle Maintenance Report", 70, 20);
+    doc.setFontSize(12);
+    doc.text(`Report ID: ${booking.id}`, 15, 35);
+    doc.text(`Customer: ${booking.user?.name || "N/A"}`, 15, 45);
+    doc.text(`Vehicle: ${booking.vehicle?.vehicleNumber || "-"}`, 15, 55);
+    doc.text(`Service Type: ${booking.serviceType}`, 15, 65);
+    doc.text(`Service Date: ${booking.serviceDate}`, 15, 75);
+    doc.text(`Cost: Rs. ${parseFloat(booking.cost || 0).toFixed(2)}`, 15, 85);
+    doc.text(`Status: ${booking.status}`, 15, 95);
+    doc.text("Remarks:", 15, 110);
+    doc.text(doc.splitTextToSize(booking.remarks || "N/A", 180), 15, 120);
+    doc.line(10, 140, 200, 140);
+    doc.text("Replaced Parts / Work Done:", 15, 150);
+    doc.text(doc.splitTextToSize(booking.repairDetails || "N/A", 180), 15, 160);
+    const fileName = `VMMS_Report_${booking.id}.pdf`;
+    doc.save(fileName);
+    showMessage("info", `📄 Report downloaded: ${fileName}`);
+  }
+
+  // 📤 Send Report to User (mock API)
+  async function sendReport(bookingId, userId, serviceType) {
+    if (!userId) return showMessage("danger", "❌ User not found!");
+    try {
+      const res = await fetch(`${BASE_URL}/assigned-paper/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: userId,
+          paperTitle: `Service Report - ${serviceType}`,
+          pdfUrl: `http://localhost:5500/VMMS_Report_${bookingId}.pdf`,
+          remarks: "Your vehicle maintenance report is ready for download."
+        })
+      });
+      if (res.ok) showMessage("success", "📤 Report sent successfully!");
+      else showMessage("danger", "❌ Failed to send report.");
+    } catch {
+      showMessage("danger", "⚠️ Error sending report.");
+    }
+  }
+
+  // 🚪 Logout
+  document.getElementById("logoutBtn").addEventListener("click", () => {
+    localStorage.removeItem("user");
+    window.location.href = "login.html";
+  });
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

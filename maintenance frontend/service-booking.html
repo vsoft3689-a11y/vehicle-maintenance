@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service Booking | VMMS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="user-dashboard.html">← Back to Dashboard</a>
+      <button class="btn btn-outline-light" id="logoutBtn">Logout</button>
+    </div>
+  </nav>
+
+  <div class="container mt-4">
+    <h3 class="text-success text-center">Book Vehicle Maintenance Service</h3>
+
+    <!-- 🚗 Select Vehicle -->
+    <div class="card mt-4 shadow">
+      <div class="card-header bg-dark text-white">Book New Service</div>
+      <div class="card-body">
+        <form id="serviceForm">
+          <label class="form-label">Select Vehicle</label>
+          <select id="vehicleSelect" class="form-select mb-2" required></select>
+
+          <input type="text" id="serviceType" class="form-control mb-2" placeholder="Service Type (e.g. Oil Change)" required>
+          <input type="date" id="serviceDate" class="form-control mb-2" required>
+          <textarea id="remarks" class="form-control mb-2" placeholder="Remarks (optional)"></textarea>
+          <button class="btn btn-primary">Book Service</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 🧾 Service History -->
+    <div class="card mt-5 shadow">
+      <div class="card-header bg-secondary text-white">Your Service History</div>
+      <div class="card-body">
+        <table class="table table-bordered" id="serviceTable">
+          <thead class="table-secondary">
+            <tr>
+              <th>ID</th>
+              <th>Vehicle No</th>
+              <th>Service Type</th>
+              <th>Date</th>
+              <th>Cost</th>
+              <th>Status</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || !user.id) {
+        alert("User not logged in!");
+        window.location.href = "login.html";
+        return;
+      }
+
+      loadVehicles(user.id);
+      loadServices(user.id);
+    });
+
+    // 🚗 Load User Vehicles
+    function loadVehicles(userId) {
+      fetch(`http://localhost:2525/api/vehicles/user/${userId}`)
+        .then(res => res.json())
+        .then(data => {
+          const select = document.getElementById("vehicleSelect");
+          select.innerHTML = `<option value="">Select Vehicle</option>`;
+          data.forEach(v => {
+            select.innerHTML += `<option value="${v.id}">${v.vehicleNumber} - ${v.model}</option>`;
+          });
+        });
+    }
+
+    // 🧾 Load Maintenance History
+    function loadServices(userId) {
+      fetch(`http://localhost:2525/api/vehicles/user/${userId}`)
+        .then(res => res.json())
+        .then(vehicles => {
+          const tableBody = document.querySelector("#serviceTable tbody");
+          tableBody.innerHTML = "";
+          vehicles.forEach(v => {
+            fetch(`http://localhost:2525/api/maintenance/vehicle/${v.id}`)
+              .then(res => res.json())
+              .then(services => {
+                services.forEach(s => {
+                  tableBody.innerHTML += `
+                    <tr>
+                      <td>${s.id}</td>
+                      <td>${v.vehicleNumber}</td>
+                      <td>${s.serviceType}</td>
+                      <td>${s.serviceDate}</td>
+                      <td>${s.cost || '-'}</td>
+                      <td>${s.status || 'Pending'}</td>
+                      <td>${s.remarks || '-'}</td>
+                    </tr>
+                  `;
+                });
+              });
+          });
+        });
+    }
+
+    // 🧾 Submit New Service Request
+    document.getElementById("serviceForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const vehicleId = document.getElementById("vehicleSelect").value;
+      if (!vehicleId) {
+        alert("Please select a vehicle!");
+        return;
+      }
+
+      const maintenance = {
+        vehicle: { id: vehicleId },
+        serviceType: document.getElementById("serviceType").value,
+        serviceDate: document.getElementById("serviceDate").value,
+        remarks: document.getElementById("remarks").value,
+        status: "Pending"
+      };
+
+      fetch("http://localhost:2525/api/maintenance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(maintenance)
+      })
+        .then(res => res.json())
+        .then(() => {
+          alert("Service booked successfully!");
+          e.target.reset();
+          const user = JSON.parse(localStorage.getItem("user"));
+          loadServices(user.id);
+        });
+    });
+
+    // 🚪 Logout
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Vehicles | VMMS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="user-style.css">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">VMMS - User</a>
+      <div>
+        <a href="user-dashboard.html" class="btn btn-outline-light me-2">Dashboard</a>
+        <a href="user-vehicles.html" class="btn btn-outline-light me-2">Vehicles</a>
+        <a href="user-book-service.html" class="btn btn-outline-light me-2">Book Service</a>
+        <a href="user-service-history.html" class="btn btn-outline-light me-2">Service History</a>
+        <button class="btn btn-light" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mt-5">
+    <h4 class="text-danger mb-3">🚗 My Vehicles</h4>
+
+    <table class="table table-bordered" id="vehicleTable">
+      <thead class="table-secondary">
+        <tr>
+          <th>ID</th><th>Number</th><th>Brand</th><th>Model</th><th>Type</th><th>KM Driven</th><th>Purchase Date</th><th>Action</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="card mt-4">
+      <div class="card-header bg-danger text-white">Add New Vehicle</div>
+      <div class="card-body">
+        <form id="vehicleForm">
+          <div class="row g-2">
+            <div class="col-md-4"><input type="text" id="vehicleNumber" class="form-control" placeholder="Vehicle Number" required></div>
+            <div class="col-md-4"><input type="text" id="brand" class="form-control" placeholder="Brand" required></div>
+            <div class="col-md-4"><input type="text" id="model" class="form-control" placeholder="Model" required></div>
+          </div>
+          <div class="row g-2 mt-2">
+            <div class="col-md-3"><input type="text" id="type" class="form-control" placeholder="Type (Car/Bike)" required></div>
+            <div class="col-md-3"><input type="number" id="kilometersDriven" class="form-control" placeholder="KM Driven" required></div>
+            <div class="col-md-3"><input type="date" id="purchaseDate" class="form-control" required></div>
+            <div class="col-md-3"><button class="btn btn-danger w-100">Add Vehicle</button></div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="user-script.js"></script>
+  <script>
+    const BASE_URL = "http://localhost:2525/api";
+    const user = JSON.parse(localStorage.getItem("user"));
+    if (user) loadVehicles(user.id);
+
+    function loadVehicles(userId) {
+      fetch(`${BASE_URL}/vehicles/user/${userId}`)
+        .then(res => res.json())
+        .then(data => {
+          const tbody = document.querySelector("#vehicleTable tbody");
+          tbody.innerHTML = "";
+          data.forEach(v => {
+            tbody.innerHTML += `
+              <tr>
+                <td>${v.id}</td><td>${v.vehicleNumber}</td><td>${v.brand}</td><td>${v.model}</td>
+                <td>${v.type}</td><td>${v.kilometersDriven}</td><td>${v.purchaseDate}</td>
+                <td><button class='btn btn-sm btn-danger' onclick='deleteVehicle(${v.id})'>Delete</button></td>
+              </tr>`;
+          });
+        });
+    }
+
+    document.getElementById("vehicleForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const vehicle = {
+        vehicleNumber: vehicleNumber.value,
+        brand: brand.value,
+        model: model.value,
+        type: type.value,
+        kilometersDriven: parseInt(kilometersDriven.value),
+        purchaseDate: purchaseDate.value,
+        user: { id: user.id }
+      };
+      fetch(`${BASE_URL}/vehicles`, {
+        method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(vehicle)
+      }).then(res => {
+        if (!res.ok) throw new Error();
+        alert("✅ Vehicle added!");
+        e.target.reset();
+        loadVehicles(user.id);
+      }).catch(()=>alert("❌ Failed to add vehicle."));
+    });
+
+    function deleteVehicle(id) {
+      if (!confirm("Delete this vehicle?")) return;
+      fetch(`${BASE_URL}/vehicles/${id}`, { method: "DELETE" })
+        .then(()=>loadVehicles(user.id));
+    }
+  </script>
+</body>
+</html>
